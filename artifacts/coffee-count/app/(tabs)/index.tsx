@@ -7,16 +7,12 @@ import {
   TouchableOpacity,
   Platform,
   Dimensions,
+  Alert,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   FadeIn,
   FadeInDown,
   FadeOut,
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -25,16 +21,16 @@ import { useApp } from "@/src/context/AppContext";
 import { CoffeeButton } from "@/src/components/CoffeeButton";
 import { ProgressRing } from "@/src/components/ProgressRing";
 import { DrinkChip } from "@/src/components/DrinkChip";
-import { DRINK_PRESETS } from "@/src/data/drinkPresets";
-import { getDrinkLabel } from "@/src/data/drinkPresets";
+import { DRINK_PRESETS, getDrinkLabel } from "@/src/data/drinkPresets";
 import { spacing, fontSize, shadow } from "@/src/theme/tokens";
-import { DrinkPreset, DrinkType } from "@/src/types";
+import { DrinkType } from "@/src/types";
 import { getProgressPercent, getTotalCaffeineForEntries } from "@/src/utils/statsUtils";
+import { getTodayString } from "@/src/utils/dateUtils";
 
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { settings, todayLog, logDrink, undoLastEntry, lastAddedEntry, isLoaded } = useApp();
+  const { settings, todayLog, logDrink, undoLastEntry, deleteEntry, lastAddedEntry, isLoaded } = useApp();
 
   const [selectedDrink, setSelectedDrink] = useState<DrinkType>(
     settings.favoriteDrinks[0] ?? "espresso"
@@ -72,11 +68,36 @@ export default function HomeScreen() {
     undoLastEntry();
   };
 
+  const handleDeleteEntry = (entryId: string) => {
+    const today = getTodayString();
+    if (Platform.OS === "web") {
+      deleteEntry(today, entryId);
+      return;
+    }
+    Alert.alert(
+      "Remove entry",
+      "Remove this cup from today's log?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => deleteEntry(today, entryId),
+        },
+      ]
+    );
+  };
+
   const greeting = () => {
     const h = new Date().getHours();
     if (h < 12) return "Good morning";
     if (h < 17) return "Good afternoon";
     return "Good evening";
+  };
+
+  const subtitle = () => {
+    if (goalMet) return "You've hit your goal today";
+    return "How's the coffee?";
   };
 
   if (!isLoaded) return null;
@@ -86,7 +107,7 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingTop: topPadding + spacing.lg, paddingBottom: bottomPadding + 100 },
+          { paddingTop: topPadding + spacing.lg, paddingBottom: bottomPadding + 160 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -94,19 +115,23 @@ export default function HomeScreen() {
           <Text style={[styles.greeting, { color: colors.mutedForeground }]}>
             {greeting()}
           </Text>
-          <Text style={[styles.title, { color: colors.foreground }]}>
-            {goalMet ? "Goal reached!" : "How's the coffee?"}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, { color: colors.foreground }]}>
+              {subtitle()}
+            </Text>
+            {goalMet && (
+              <View style={[styles.goalBadge, { backgroundColor: colors.caramel }]}>
+                <Ionicons name="checkmark" size={12} color="#fff" />
+              </View>
+            )}
+          </View>
         </View>
 
         <View style={styles.ringSection}>
           <View
             style={[
               styles.ringCard,
-              {
-                backgroundColor: colors.card,
-                ...shadow.md,
-              },
+              { backgroundColor: colors.card, ...shadow.md },
             ]}
           >
             <ProgressRing
@@ -124,9 +149,7 @@ export default function HomeScreen() {
                   mg caffeine
                 </Text>
               </View>
-              <View
-                style={[styles.statDivider, { backgroundColor: colors.border }]}
-              />
+              <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
               <View style={styles.statItem}>
                 <Text style={[styles.statValue, { color: colors.foreground }]}>
                   {settings.dailyGoal}
@@ -143,10 +166,12 @@ export default function HomeScreen() {
           <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
             QUICK LOG
           </Text>
+          {/* Negative margin trick so chips bleed to screen edges but still scroll */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.chipsRow}
+            style={styles.chipsScroll}
           >
             {favPresets.map((preset) => (
               <DrinkChip
@@ -165,47 +190,44 @@ export default function HomeScreen() {
               TODAY
             </Text>
             <View
-              style={[
-                styles.historyCard,
-                { backgroundColor: colors.card, ...shadow.sm },
-              ]}
+              style={[styles.historyCard, { backgroundColor: colors.card, ...shadow.sm }]}
             >
               {todayLog.entries
                 .slice()
                 .reverse()
                 .slice(0, 5)
-                .map((entry, idx) => (
+                .map((entry, idx, arr) => (
                   <View
                     key={entry.id}
                     style={[
                       styles.entryRow,
                       {
                         borderBottomColor: colors.border,
-                        borderBottomWidth:
-                          idx < Math.min(todayLog.entries.length, 5) - 1
-                            ? StyleSheet.hairlineWidth
-                            : 0,
+                        borderBottomWidth: idx < arr.length - 1 ? StyleSheet.hairlineWidth : 0,
                       },
                     ]}
                   >
-                    <View
-                      style={[styles.entryDot, { backgroundColor: colors.caramel }]}
-                    />
-                    <Text
-                      style={[styles.entryName, { color: colors.foreground }]}
+                    <View style={[styles.entryDot, { backgroundColor: colors.caramel }]} />
+                    <View style={styles.entryInfo}>
+                      <Text style={[styles.entryName, { color: colors.foreground }]}>
+                        {entry.customLabel ?? getDrinkLabel(entry.drinkType)}
+                      </Text>
+                      <Text style={[styles.entryCaffeine, { color: colors.mutedForeground }]}>
+                        {entry.caffeinemg}mg
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => handleDeleteEntry(entry.id)}
+                      style={styles.deleteBtn}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                      {entry.customLabel ?? getDrinkLabel(entry.drinkType)}
-                    </Text>
-                    <Text
-                      style={[styles.entryCaffeine, { color: colors.mutedForeground }]}
-                    >
-                      {entry.caffeinemg}mg
-                    </Text>
+                      <Ionicons name="close-circle-outline" size={20} color={colors.mutedForeground} />
+                    </TouchableOpacity>
                   </View>
                 ))}
               {todayLog.entries.length > 5 && (
                 <Text style={[styles.moreText, { color: colors.mutedForeground }]}>
-                  +{todayLog.entries.length - 5} more
+                  +{todayLog.entries.length - 5} more in History
                 </Text>
               )}
             </View>
@@ -213,13 +235,14 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
+      {/* Floating add button with hint */}
       <View
         style={[
           styles.buttonArea,
-          { paddingBottom: bottomPadding + 90, backgroundColor: "transparent" },
+          { paddingBottom: bottomPadding + 90 },
         ]}
       >
-        {showUndo && lastAddedEntry && (
+        {showUndo && lastAddedEntry ? (
           <Animated.View
             entering={FadeIn.duration(200)}
             exiting={FadeOut.duration(200)}
@@ -236,6 +259,16 @@ export default function HomeScreen() {
                 Undo
               </Text>
             </TouchableOpacity>
+          </Animated.View>
+        ) : (
+          <Animated.View
+            entering={FadeIn.duration(300)}
+            style={[styles.hintBadge, { backgroundColor: colors.espresso, ...shadow.sm }]}
+          >
+            <Ionicons name="add" size={13} color={colors.cream} />
+            <Text style={[styles.hintText, { color: colors.cream }]}>
+              Tap to log {getDrinkLabel(selectedDrink).toLowerCase()}
+            </Text>
           </Animated.View>
         )}
         <CoffeeButton onPress={handleLog} size={80} />
@@ -261,10 +294,23 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 1,
   },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
   title: {
     fontSize: fontSize["2xl"],
     fontFamily: "Inter_700Bold",
     letterSpacing: -0.8,
+  },
+  goalBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 2,
   },
   ringSection: {
     alignItems: "center",
@@ -310,9 +356,13 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     paddingHorizontal: spacing.xs,
   },
+  chipsScroll: {
+    marginHorizontal: -spacing.base,
+  },
   chipsRow: {
     gap: spacing.sm,
     paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.base,
   },
   historySection: {
     gap: spacing.sm,
@@ -332,15 +382,22 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
+    flexShrink: 0,
+  },
+  entryInfo: {
+    flex: 1,
   },
   entryName: {
-    flex: 1,
     fontSize: fontSize.base,
     fontFamily: "Inter_500Medium",
   },
   entryCaffeine: {
-    fontSize: fontSize.sm,
+    fontSize: fontSize.xs,
     fontFamily: "Inter_400Regular",
+    marginTop: 1,
+  },
+  deleteBtn: {
+    padding: spacing.xs,
   },
   moreText: {
     textAlign: "center",
@@ -356,6 +413,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
   },
+  hintBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: 100,
+  },
+  hintText: {
+    fontSize: fontSize.xs,
+    fontFamily: "Inter_500Medium",
+    letterSpacing: 0.2,
+  },
   undoBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -363,7 +433,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,
     borderRadius: 100,
-    marginHorizontal: spacing.base,
     width: Dimensions.get("window").width - spacing.base * 2,
   },
   undoText: {
