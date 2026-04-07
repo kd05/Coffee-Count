@@ -19,12 +19,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
 import { useApp } from "@/src/context/AppContext";
 import { CoffeeButton } from "@/src/components/CoffeeButton";
-import { ProgressRing } from "@/src/components/ProgressRing";
+import { AnimatedCoffeeCup } from "@/src/components/AnimatedCoffeeCup";
 import { DrinkChip } from "@/src/components/DrinkChip";
 import { DRINK_PRESETS, getDrinkLabel } from "@/src/data/drinkPresets";
 import { spacing, fontSize, shadow } from "@/src/theme/tokens";
 import { DrinkType } from "@/src/types";
-import { getProgressPercent, getTotalCaffeineForEntries } from "@/src/utils/statsUtils";
+import { getTotalCaffeineForEntries } from "@/src/utils/statsUtils";
 import { getTodayString } from "@/src/utils/dateUtils";
 
 export default function HomeScreen() {
@@ -45,10 +45,10 @@ export default function HomeScreen() {
     settings.favoriteDrinks.includes(p.id)
   );
 
-  const progress = getProgressPercent(todayLog.entries, settings.dailyGoal);
   const totalCaffeine = getTotalCaffeineForEntries(todayLog.entries);
   const todayCount = todayLog.entries.length;
   const goalMet = todayCount >= settings.dailyGoal;
+  const isOver = todayCount > settings.dailyGoal;
 
   useEffect(() => {
     if (lastAddedEntry) {
@@ -134,12 +134,28 @@ export default function HomeScreen() {
               { backgroundColor: colors.card, ...shadow.md },
             ]}
           >
-            <ProgressRing
-              progress={progress}
-              size={160}
-              current={todayCount}
-              goal={settings.dailyGoal}
-            />
+            <AnimatedCoffeeCup current={todayCount} goal={settings.dailyGoal} />
+
+            {/* Mood message */}
+            <View style={styles.moodRow}>
+              <Text
+                style={[
+                  styles.moodText,
+                  {
+                    color: isOver ? colors.destructive : goalMet ? colors.caramel : colors.foreground,
+                  },
+                ]}
+              >
+                {isOver
+                  ? `${todayCount - settings.dailyGoal} over your goal — take it easy`
+                  : goalMet
+                  ? "Goal reached, enjoy every sip"
+                  : todayCount === 0
+                  ? "Your first cup is waiting"
+                  : `${settings.dailyGoal - todayCount} more to reach your goal`}
+              </Text>
+            </View>
+
             <View style={styles.ringStats}>
               <View style={styles.statItem}>
                 <Text style={[styles.statValue, { color: colors.foreground }]}>
@@ -152,10 +168,10 @@ export default function HomeScreen() {
               <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
               <View style={styles.statItem}>
                 <Text style={[styles.statValue, { color: colors.foreground }]}>
-                  {settings.dailyGoal}
+                  {todayCount} / {settings.dailyGoal}
                 </Text>
                 <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>
-                  daily goal
+                  cups today
                 </Text>
               </View>
             </View>
@@ -321,6 +337,16 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     alignItems: "center",
     gap: spacing.xl,
+  },
+  moodRow: {
+    alignItems: "center",
+    paddingHorizontal: spacing.sm,
+  },
+  moodText: {
+    fontSize: fontSize.sm,
+    fontFamily: "Inter_500Medium",
+    textAlign: "center",
+    lineHeight: 20,
   },
   ringStats: {
     flexDirection: "row",
