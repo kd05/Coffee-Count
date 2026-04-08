@@ -1,9 +1,8 @@
 /**
- * AnimatedCoffeeCup — v3
- *  - Teardrop-shaped drips (not circles)
- *  - Cute anime sad face with tears + angry smoke when over goal
- *  - Premium D-ring handle with highlights
- *  - Layered ceramic saucer with perspective depth
+ * AnimatedCoffeeCup — v4
+ *  ✅ Kept: layered ceramic saucer, teardrop drips + pearl highlights, tears
+ *  ❌ Removed: all steam/smoke, frustration marks
+ *  ✨ New: thin elegant C-arc handle (fine china style), richer drop highlights
  */
 
 import React, { useEffect } from "react";
@@ -38,33 +37,31 @@ const AnimatedEllipse = Animated.createAnimatedComponent(Ellipse);
 const SVG_W = 174;
 const SVG_H = 192;
 
-const CX    = 74;   // cup horizontal center
-const RIM_Y = 44;   // top rim y
-const BOT_Y = 148;  // outer cup bottom y
+const CX    = 72;
+const RIM_Y = 44;
+const BOT_Y = 148;
 
-const RL = 24; const RR = 124; // rim left/right x
-const BL = 36; const BR = 112; // bottom outer left/right x
+const RL = 22; const RR = 122;
+const BL = 34; const BR = 110;
 
-// Interior clip
-const IL = 30; const IR = 118;   // interior top left/right x
-const IBL = 40; const IBR = 108; // interior bottom left/right x
+const IL = 28;  const IR = 116;
+const IBL = 38; const IBR = 106;
 const IT_Y = 52; const IB_Y = 143;
 const I_H  = IB_Y - IT_Y; // 91
 
-// Face anchor points
+// Face anchors
 const EYE_L = CX - 17;
 const EYE_R = CX + 17;
 const EYE_Y = 83;
 const MOUTH_Y = 103;
 
-// Drip x positions (outside cup walls)
-const DRIP_L = RL - 7;
-const DRIP_R = RR + 7;
-const DRIP_START = RIM_Y + 8;
-const DRIP_END   = BOT_Y + 22;
+// Drip x (outside cup walls)
+const DRIP_L = RL - 8;   // 14
+const DRIP_R = RR + 8;   // 130
+const DRIP_START = RIM_Y + 8;  // 52
+const DRIP_END   = BOT_Y + 22; // 170
 
-// ─── Static paths ────────────────────────────────────────────────────────────
-
+// ─── Cup outer silhouette ────────────────────────────────────────────────────
 const CUP_BODY =
   `M ${RL},${RIM_Y} L ${RR},${RIM_Y} ` +
   `Q ${RR + 3},${RIM_Y} ${RR + 3},${RIM_Y + 5} ` +
@@ -80,19 +77,13 @@ const CUP_CLIP =
   `Q ${BR - 2},${IB_Y + 5} ${CX},${IB_Y + 7} ` +
   `Q ${BL + 2},${IB_Y + 5} ${IBL},${IB_Y} Z`;
 
-// Premium D-ring handle:
-// Outer arch — generous loop; inner — creates the ring channel
-// Max x ≈ 169 (fits SVG_W=174)
-const HX = RR + 2; // 126 — cup wall attachment x
-const HANDLE_OUTER =
-  `M ${HX},${RIM_Y + 26} ` +
-  `C ${HX},${RIM_Y + 18} ${HX + 10},${RIM_Y + 14} ${HX + 22},${RIM_Y + 16} ` +   // thumb rest arch top
-  `C ${HX + 46},${RIM_Y + 18} ${HX + 46},${RIM_Y + 86} ${HX + 22},${RIM_Y + 88} ` + // outer arc
-  `C ${HX + 10},${RIM_Y + 90} ${HX},${RIM_Y + 86} ${HX},${RIM_Y + 78} ` +          // bottom attach
-  `L ${HX},${RIM_Y + 70} ` +
-  `C ${HX},${RIM_Y + 76} ${HX + 8},${RIM_Y + 80} ${HX + 20},${RIM_Y + 78} ` +
-  `C ${HX + 36},${RIM_Y + 76} ${HX + 36},${RIM_Y + 28} ${HX + 20},${RIM_Y + 26} ` +
-  `C ${HX + 8},${RIM_Y + 24} ${HX},${RIM_Y + 30} ${HX},${RIM_Y + 26} Z`;
+// Handle: simple elegant C-arc (2 strokes — main + inner highlight)
+// A clean single continuous arc like fine bone china
+// Max x = RR + 44 = 166, well within SVG_W=174
+const HA_X = RR + 1;   // 123 — attachment x on the cup wall
+const HA_TOP = RIM_Y + 26; // 70
+const HA_BOT = RIM_Y + 80; // 124
+const HA_OUT = RR + 46;    // 168 — outer-most x of the arc
 
 // ─── Component ───────────────────────────────────────────────────────────────
 interface Props {
@@ -105,10 +96,9 @@ export function AnimatedCoffeeCup({ current, goal }: Props) {
 
   const rawProgress = goal > 0 ? current / goal : 0;
   const isOver  = current > goal && goal > 0;
-  const isFull  = current >= goal && goal > 0;
   const isEmpty = current === 0;
 
-  // ── Fill (no overshoot) ──────────────────────────────────────────────────
+  // ── Fill (ease-out, no overshoot) ───────────────────────────────────────
   const fillLevel = useSharedValue(0);
   useEffect(() => {
     fillLevel.value = withTiming(Math.min(rawProgress, 1.25), {
@@ -117,7 +107,7 @@ export function AnimatedCoffeeCup({ current, goal }: Props) {
     });
   }, [rawProgress]);
 
-  // ── Wave phase ───────────────────────────────────────────────────────────
+  // ── Wave phase ──────────────────────────────────────────────────────────
   const phase = useSharedValue(0);
   useEffect(() => {
     phase.value = withRepeat(
@@ -126,7 +116,7 @@ export function AnimatedCoffeeCup({ current, goal }: Props) {
     );
   }, []);
 
-  // ── Liquid path ──────────────────────────────────────────────────────────
+  // ── Liquid path ─────────────────────────────────────────────────────────
   const liquidProps = useAnimatedProps(() => {
     "worklet";
     const fill = fillLevel.value;
@@ -138,35 +128,32 @@ export function AnimatedCoffeeCup({ current, goal }: Props) {
     let d = "";
     for (let i = 0; i <= 14; i++) {
       const t = i / 14;
-      const x = 16 + t * 116;
+      const x = 14 + t * 116;
       const y = clampY + amp * Math.sin(p + t * Math.PI * 2);
       d += i === 0 ? `M ${x.toFixed(1)},${y.toFixed(1)}` : ` L ${x.toFixed(1)},${y.toFixed(1)}`;
     }
-    d += ` L 132,${IB_Y + 8} L 16,${IB_Y + 8} Z`;
+    d += ` L 130,${IB_Y + 8} L 14,${IB_Y + 8} Z`;
     return { d };
   });
 
-  // ── Mouth (derived string reused for halo + stroke) ──────────────────────
+  // ── Mouth ───────────────────────────────────────────────────────────────
   const mouthD = useDerivedValue(() => {
     "worklet";
     const fill = fillLevel.value;
     const over = fill > 1.04;
     const spread = 15;
-    // Sad: more pronounced downward arc; happy: upward
-    const ctrl = over
-      ? MOUTH_Y - 14   // deep frown
-      : MOUTH_Y + 8 + fill * 8;
+    const ctrl = over ? MOUTH_Y - 14 : MOUTH_Y + 8 + fill * 8;
     return `M ${CX - spread},${MOUTH_Y} Q ${CX},${ctrl.toFixed(1)} ${CX + spread},${MOUTH_Y}`;
   });
   const mouthHaloProps = useAnimatedProps(() => ({ d: mouthD.value }));
   const mouthLineProps = useAnimatedProps(() => ({ d: mouthD.value }));
 
-  // ── Eye squeeze ──────────────────────────────────────────────────────────
+  // ── Eye squeeze ─────────────────────────────────────────────────────────
   const eyeRy = useDerivedValue(() => fillLevel.value > 1.04 ? 2.2 : 5);
   const eyeLProps = useAnimatedProps(() => ({ ry: eyeRy.value }));
   const eyeRProps = useAnimatedProps(() => ({ ry: eyeRy.value }));
 
-  // ── Cheek blush ──────────────────────────────────────────────────────────
+  // ── Cheek blush ─────────────────────────────────────────────────────────
   const cheekProps = useAnimatedProps(() => {
     const f = fillLevel.value;
     return {
@@ -175,7 +162,7 @@ export function AnimatedCoffeeCup({ current, goal }: Props) {
     };
   });
 
-  // ── Teardrop drips ───────────────────────────────────────────────────────
+  // ── Teardrop drips ──────────────────────────────────────────────────────
   const drip1Cy = useSharedValue(DRIP_START);
   const drip2Cy = useSharedValue(DRIP_START);
   useEffect(() => {
@@ -200,49 +187,70 @@ export function AnimatedCoffeeCup({ current, goal }: Props) {
     }
   }, [isOver]);
 
-  // Teardrop path helper (computed inside worklet)
-  const drip1Props = useAnimatedProps(() => {
+  // Drip 1 body (left)
+  const drip1BodyProps = useAnimatedProps(() => {
     "worklet";
     const cy = drip1Cy.value;
     const t  = (cy - DRIP_START) / (DRIP_END - DRIP_START);
-    const r  = 2.8 + t * 2.6;
-    const h  = r * 2.6;
-    const tx = DRIP_L;
+    const r  = 3.2 + t * 2.8;
+    const h  = r * 2.8;
     const tipY = cy - h;
     const op = t < 0.07 ? t / 0.07 : t > 0.87 ? (1 - t) / 0.13 : 1;
+    const cx = DRIP_L;
     const d =
-      `M ${tx},${tipY} ` +
-      `C ${tx - r * 0.4},${tipY + h * 0.35} ${tx - r},${cy - r * 0.35} ${tx - r},${cy} ` +
-      `C ${tx - r},${cy + r} ${tx + r},${cy + r} ${tx + r},${cy} ` +
-      `C ${tx + r},${cy - r * 0.35} ${tx + r * 0.4},${tipY + h * 0.35} ${tx},${tipY} Z`;
+      `M ${cx},${tipY} ` +
+      `C ${cx - r * 0.38},${tipY + h * 0.36} ${cx - r},${cy - r * 0.38} ${cx - r},${cy} ` +
+      `C ${cx - r},${cy + r} ${cx + r},${cy + r} ${cx + r},${cy} ` +
+      `C ${cx + r},${cy - r * 0.38} ${cx + r * 0.38},${tipY + h * 0.36} ${cx},${tipY} Z`;
     return { d, opacity: op };
   });
 
-  const drip2Props = useAnimatedProps(() => {
+  // Drip 1 pearl highlight (left)
+  const drip1HighlightProps = useAnimatedProps(() => {
+    "worklet";
+    const cy = drip1Cy.value;
+    const t  = (cy - DRIP_START) / (DRIP_END - DRIP_START);
+    const r  = 3.2 + t * 2.8;
+    const op = t < 0.07 ? (t / 0.07) * 0.72 : t > 0.87 ? ((1 - t) / 0.13) * 0.72 : 0.72;
+    return { cx: DRIP_L - r * 0.3, cy: cy - r * 0.42, rx: r * 0.42, ry: r * 0.28, opacity: op };
+  });
+
+  // Drip 2 body (right)
+  const drip2BodyProps = useAnimatedProps(() => {
     "worklet";
     const cy = drip2Cy.value;
     const t  = (cy - DRIP_START) / (DRIP_END - DRIP_START);
-    const r  = 2.5 + t * 2.2;
-    const h  = r * 2.6;
-    const tx = DRIP_R;
+    const r  = 3.2 + t * 2.8;
+    const h  = r * 2.8;
     const tipY = cy - h;
     const op = t < 0.07 ? t / 0.07 : t > 0.87 ? (1 - t) / 0.13 : 1;
+    const cx = DRIP_R;
     const d =
-      `M ${tx},${tipY} ` +
-      `C ${tx - r * 0.4},${tipY + h * 0.35} ${tx - r},${cy - r * 0.35} ${tx - r},${cy} ` +
-      `C ${tx - r},${cy + r} ${tx + r},${cy + r} ${tx + r},${cy} ` +
-      `C ${tx + r},${cy - r * 0.35} ${tx + r * 0.4},${tipY + h * 0.35} ${tx},${tipY} Z`;
+      `M ${cx},${tipY} ` +
+      `C ${cx - r * 0.38},${tipY + h * 0.36} ${cx - r},${cy - r * 0.38} ${cx - r},${cy} ` +
+      `C ${cx - r},${cy + r} ${cx + r},${cy + r} ${cx + r},${cy} ` +
+      `C ${cx + r},${cy - r * 0.38} ${cx + r * 0.38},${tipY + h * 0.36} ${cx},${tipY} Z`;
     return { d, opacity: op };
   });
 
-  // Saucer puddle (near left drip)
+  // Drip 2 pearl highlight (right)
+  const drip2HighlightProps = useAnimatedProps(() => {
+    "worklet";
+    const cy = drip2Cy.value;
+    const t  = (cy - DRIP_START) / (DRIP_END - DRIP_START);
+    const r  = 3.2 + t * 2.8;
+    const op = t < 0.07 ? (t / 0.07) * 0.72 : t > 0.87 ? ((1 - t) / 0.13) * 0.72 : 0.72;
+    return { cx: DRIP_R - r * 0.3, cy: cy - r * 0.42, rx: r * 0.42, ry: r * 0.28, opacity: op };
+  });
+
+  // Saucer puddle
   const puddleR = useSharedValue(0);
   useEffect(() => {
     if (isOver) {
       puddleR.value = withRepeat(
         withSequence(
           withTiming(12, { duration: 850, easing: Easing.out(Easing.quad) }),
-          withTiming(8, { duration: 650, easing: Easing.inOut(Easing.sin) })
+          withTiming(8,  { duration: 650, easing: Easing.inOut(Easing.sin) })
         ), -1, true
       );
     } else {
@@ -251,42 +259,26 @@ export function AnimatedCoffeeCup({ current, goal }: Props) {
   }, [isOver]);
   const puddleProps = useAnimatedProps(() => ({
     rx: puddleR.value, ry: puddleR.value * 0.36,
-    opacity: puddleR.value > 0 ? 0.5 : 0,
+    opacity: puddleR.value > 0 ? 0.52 : 0,
   }));
 
-  // ── Steam / angry smoke ───────────────────────────────────────────────────
-  const steamBob = useSharedValue(0);
-  useEffect(() => {
-    steamBob.value = withRepeat(
-      withTiming(1, { duration: isOver ? 1200 : 1900, easing: Easing.inOut(Easing.sin) }),
-      -1, true
-    );
-  }, [isOver]);
+  // Tear shapes (static when over)
+  const tearPath = (ex: number) =>
+    `M ${ex},${EYE_Y + 10} ` +
+    `C ${ex - 3},${EYE_Y + 16} ${ex - 3.5},${EYE_Y + 20} ${ex},${EYE_Y + 22} ` +
+    `C ${ex + 3.5},${EYE_Y + 20} ${ex + 3},${EYE_Y + 16} ${ex},${EYE_Y + 10} Z`;
 
-  const smoke1Props = useAnimatedProps(() => ({
-    opacity: interpolate(steamBob.value, [0, 0.5, 1], [0.7, 0.15, 0.7]),
-  }));
-  const smoke2Props = useAnimatedProps(() => ({
-    opacity: interpolate(steamBob.value, [0, 0.5, 1], [0.15, 0.7, 0.15]),
-  }));
+  // ── Colors ──────────────────────────────────────────────────────────────
+  const strokeColor  = isOver ? colors.destructive : "#7A5030";
+  const handleColor  = isOver ? colors.destructive : "#B8855A"; // warm caramel handle
+  const eyeColor     = isOver ? colors.destructive : "#2C1005";
+  const mouthColor   = isOver ? colors.destructive : "#2C1005";
+  const liquidColor  = "#2A0F04";
+  const interiorBg   = "#F4E8D3";
 
-  // Tears (static teardrop shapes under eyes when sad)
-  const tearL = `M ${EYE_L + 1},${EYE_Y + 10} C ${EYE_L - 2},${EYE_Y + 16} ${EYE_L - 3},${EYE_Y + 19} ${EYE_L},${EYE_Y + 21} C ${EYE_L + 3},${EYE_Y + 19} ${EYE_L + 2},${EYE_Y + 16} ${EYE_L + 1},${EYE_Y + 10} Z`;
-  const tearR = `M ${EYE_R - 1},${EYE_Y + 10} C ${EYE_R - 2},${EYE_Y + 16} ${EYE_R - 3},${EYE_Y + 19} ${EYE_R},${EYE_Y + 21} C ${EYE_R + 3},${EYE_Y + 19} ${EYE_R + 2},${EYE_Y + 16} ${EYE_R - 1},${EYE_Y + 10} Z`;
-
-  // ── Colors ───────────────────────────────────────────────────────────────
-  const isOverColor   = colors.destructive;
-  const strokeColor   = isOver ? isOverColor : "#7A5030";
-  const eyeColor      = isOver ? isOverColor : "#2C1005";
-  const mouthColor    = isOver ? isOverColor : "#2C1005";
-  const liquidColor   = "#2A0F04";
-  const interiorBg    = "#F4E8D3";
-  const smokeColor    = isOver ? "#8B2020" : colors.latte;
-
-  // Saucer palette: warm taupe, not brown
-  const saucerDeep   = isOver ? "#D4736A" : "#BF9070";
+  const saucerDeep   = isOver ? "#C4736A" : "#BF9070";
   const saucerMid    = isOver ? "#E8A090" : "#D4AB88";
-  const saucerLight  = isOver ? "#F5C8C0" : "#EDD8BC";
+  const saucerLight  = isOver ? "#F5C8C0" : "#EDDBBC";
 
   return (
     <View style={{ width: SVG_W, height: SVG_H }}>
@@ -297,167 +289,117 @@ export function AnimatedCoffeeCup({ current, goal }: Props) {
           </ClipPath>
 
           <SvgLinearGradient id="cupGrad" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0"    stopColor="#FFFFFF"    stopOpacity="1" />
-            <Stop offset="0.35" stopColor="#FEFAF5"    stopOpacity="1" />
-            <Stop offset="1"    stopColor="#EDD9BC"    stopOpacity="1" />
+            <Stop offset="0"    stopColor="#FFFFFF"  stopOpacity="1" />
+            <Stop offset="0.35" stopColor="#FEFAF5"  stopOpacity="1" />
+            <Stop offset="1"    stopColor="#EDD9BC"  stopOpacity="1" />
           </SvgLinearGradient>
 
           <SvgLinearGradient id="sheenGrad" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0"    stopColor="#FFFFFF" stopOpacity="0.28" />
-            <Stop offset="0.22" stopColor="#FFFFFF" stopOpacity="0"   />
-          </SvgLinearGradient>
-
-          {/* Handle: warm cream outer, caramel inner edge */}
-          <SvgLinearGradient id="handleGrad" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0"   stopColor="#FEFCF8" stopOpacity="1" />
-            <Stop offset="0.5" stopColor="#F0E0C4" stopOpacity="1" />
-            <Stop offset="1"   stopColor="#D8C09A" stopOpacity="1" />
+            <Stop offset="0"    stopColor="#FFFFFF" stopOpacity="0.3"  />
+            <Stop offset="0.22" stopColor="#FFFFFF" stopOpacity="0"    />
           </SvgLinearGradient>
 
           <SvgLinearGradient id="liquidGrad" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0"    stopColor="#5C2006" stopOpacity="0.65" />
-            <Stop offset="0.1"  stopColor={liquidColor} stopOpacity="1" />
+            <Stop offset="0.12" stopColor={liquidColor} stopOpacity="1" />
             <Stop offset="1"    stopColor={liquidColor} stopOpacity="1" />
+          </SvgLinearGradient>
+
+          {/* Rich amber gradient for the drops */}
+          <SvgLinearGradient id="dropGrad" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0"   stopColor="#7A3010" stopOpacity="1" />
+            <Stop offset="0.4" stopColor="#2A0F04" stopOpacity="1" />
+            <Stop offset="1"   stopColor="#1A0802" stopOpacity="1" />
           </SvgLinearGradient>
         </Defs>
 
-        {/* ── Ground shadow ─────────────────────────────────────────────── */}
-        <Ellipse cx={CX} cy={BOT_Y + 35} rx={70} ry={7} fill="#000000" opacity={0.07} />
+        {/* ── Ground shadow ───────────────────────────────────────────── */}
+        <Ellipse cx={CX} cy={BOT_Y + 37} rx={68} ry={7} fill="#000000" opacity={0.07} />
 
-        {/* ── Saucer (layered for ceramic depth) ───────────────────────── */}
-        {/* Outer plate shadow rim */}
-        <Ellipse cx={CX} cy={BOT_Y + 28} rx={66} ry={12} fill={saucerDeep}  opacity={0.85} />
-        {/* Main saucer top surface */}
-        <Ellipse cx={CX} cy={BOT_Y + 25} rx={66} ry={11} fill={saucerLight} opacity={1}    />
-        {/* Concentric ring (the raised ring where cup rests) */}
-        <Ellipse cx={CX} cy={BOT_Y + 24} rx={55} ry={8}  fill={saucerMid}   opacity={0.9}  />
-        <Ellipse cx={CX} cy={BOT_Y + 23} rx={54} ry={7}  fill={saucerLight} opacity={0.7}  />
-        {/* Inner well */}
-        <Ellipse cx={CX} cy={BOT_Y + 22} rx={38} ry={5}  fill={saucerDeep}  opacity={0.35} />
-        {/* Saucer highlight arc (top-left gloss) */}
-        <Ellipse cx={CX - 16} cy={BOT_Y + 21} rx={20} ry={3} fill="#FFFFFF" opacity={0.3}  />
+        {/* ── Ceramic saucer (6-layer depth) ──────────────────────────── */}
+        <Ellipse cx={CX} cy={BOT_Y + 30} rx={66} ry={12} fill={saucerDeep}  opacity={0.88} />
+        <Ellipse cx={CX} cy={BOT_Y + 27} rx={66} ry={11} fill={saucerLight} opacity={1}    />
+        <Ellipse cx={CX} cy={BOT_Y + 26} rx={55} ry={8}  fill={saucerMid}   opacity={0.9}  />
+        <Ellipse cx={CX} cy={BOT_Y + 25} rx={54} ry={7}  fill={saucerLight} opacity={0.7}  />
+        <Ellipse cx={CX} cy={BOT_Y + 24} rx={38} ry={5}  fill={saucerDeep}  opacity={0.32} />
+        <Ellipse cx={CX - 16} cy={BOT_Y + 23} rx={20} ry={3} fill="#FFFFFF" opacity={0.3}  />
 
-        {/* Saucer puddle from drips */}
+        {/* Saucer puddle */}
         <AnimatedEllipse
           animatedProps={puddleProps}
-          cx={DRIP_L + 8}
-          cy={BOT_Y + 24}
+          cx={DRIP_L + 10}
+          cy={BOT_Y + 26}
           fill={liquidColor}
         />
 
-        {/* ── Teardrop drips ────────────────────────────────────────────── */}
-        <AnimatedPath animatedProps={drip1Props} fill={liquidColor} />
-        <AnimatedPath animatedProps={drip2Props} fill={liquidColor} />
+        {/* ── Teardrop drips with pearl highlight ─────────────────────── */}
+        <AnimatedPath animatedProps={drip1BodyProps} fill="url(#dropGrad)" />
+        <AnimatedEllipse animatedProps={drip1HighlightProps} fill="#FFFFFF" />
 
-        {/* ── Handle (premium D-ring, behind cup body) ──────────────────── */}
-        <Path d={HANDLE_OUTER} fill="url(#handleGrad)" />
-        {/* Handle outline */}
-        <Path d={HANDLE_OUTER} fill="none" stroke={strokeColor} strokeWidth={1.3} opacity={0.4} />
-        {/* Handle inner highlight (the shiny top edge of the loop) */}
+        <AnimatedPath animatedProps={drip2BodyProps} fill="url(#dropGrad)" />
+        <AnimatedEllipse animatedProps={drip2HighlightProps} fill="#FFFFFF" />
+
+        {/* ── Handle — thin elegant C-arc, fine china style ───────────── */}
+        {/* Outer stroke (warm caramel) */}
         <Path
-          d={`M ${HX + 4},${RIM_Y + 24} C ${HX + 16},${RIM_Y + 20} ${HX + 30},${RIM_Y + 20} ${HX + 38},${RIM_Y + 30}`}
-          fill="none" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" opacity={0.55}
+          d={`M ${HA_X},${HA_TOP} C ${HA_OUT},${HA_TOP} ${HA_OUT},${HA_BOT} ${HA_X},${HA_BOT}`}
+          fill="none"
+          stroke={handleColor}
+          strokeWidth={7}
+          strokeLinecap="round"
+        />
+        {/* Mid layer (cream-white, slightly narrower) — gives cylindrical volume */}
+        <Path
+          d={`M ${HA_X},${HA_TOP + 1} C ${HA_OUT - 4},${HA_TOP + 2} ${HA_OUT - 4},${HA_BOT - 2} ${HA_X},${HA_BOT - 1}`}
+          fill="none"
+          stroke="#F4E2C8"
+          strokeWidth={3.5}
+          strokeLinecap="round"
+        />
+        {/* Top shine line — bright specular highlight along outer edge */}
+        <Path
+          d={`M ${HA_X},${HA_TOP + 2} C ${HA_OUT - 2},${HA_TOP + 2} ${HA_OUT - 2},${HA_TOP + 30} ${HA_OUT - 4},${HA_TOP + 42}`}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          opacity={0.65}
         />
 
-        {/* ── Cup body ─────────────────────────────────────────────────── */}
+        {/* ── Cup body ────────────────────────────────────────────────── */}
         <Path d={CUP_BODY} fill="url(#cupGrad)" />
 
-        {/* ── Interior clip group ───────────────────────────────────────── */}
+        {/* ── Interior clip: cream base + rising espresso ──────────────── */}
         <G clipPath="url(#cupClip)">
           <Path d={CUP_CLIP} fill={interiorBg} />
           <AnimatedPath animatedProps={liquidProps} fill="url(#liquidGrad)" opacity={0.96} />
         </G>
 
-        {/* ── Left sheen over cup ───────────────────────────────────────── */}
+        {/* ── Left-side gloss sheen ────────────────────────────────────── */}
         <Path d={CUP_BODY} fill="url(#sheenGrad)" />
         <Path d={CUP_BODY} fill="none" stroke={strokeColor} strokeWidth={1.8} opacity={0.45} />
 
-        {/* ── Rim (3-D ellipses) ────────────────────────────────────────── */}
-        <Ellipse cx={CX} cy={RIM_Y} rx={50}  ry={9}   fill={isOver ? isOverColor : colors.primary} opacity={0.25} />
-        <Ellipse cx={CX} cy={RIM_Y} rx={47}  ry={7}   fill="#FFFFFF"      opacity={0.55} />
-        <Ellipse cx={CX} cy={RIM_Y} rx={43}  ry={5}   fill={isEmpty ? interiorBg : liquidColor} opacity={0.82} />
-        <Ellipse cx={CX} cy={RIM_Y - 1} rx={39} ry={2.8} fill="#FFFFFF"   opacity={isEmpty ? 0.55 : 0.08} />
+        {/* ── Rim (3-D depth ellipses) ─────────────────────────────────── */}
+        <Ellipse cx={CX} cy={RIM_Y} rx={48}  ry={9}   fill={isOver ? colors.destructive : colors.primary} opacity={0.24} />
+        <Ellipse cx={CX} cy={RIM_Y} rx={45}  ry={7}   fill="#FFFFFF"      opacity={0.55} />
+        <Ellipse cx={CX} cy={RIM_Y} rx={41}  ry={5}   fill={isEmpty ? interiorBg : liquidColor} opacity={0.82} />
+        <Ellipse cx={CX} cy={RIM_Y - 1} rx={37} ry={2.8} fill="#FFFFFF"   opacity={isEmpty ? 0.55 : 0.08} />
 
-        {/* ── Angry smoke / happy steam ─────────────────────────────────── */}
-        {(isFull || isOver) && (
-          <G>
-            {isOver ? (
-              /* Angry smoke: squiggly dark puffs from rim sides */
-              <>
-                <AnimatedPath
-                  animatedProps={smoke1Props}
-                  d={`M ${CX - 28},${RIM_Y - 2} C ${CX - 36},${RIM_Y - 10} ${CX - 22},${RIM_Y - 18} ${CX - 30},${RIM_Y - 28} C ${CX - 36},${RIM_Y - 36} ${CX - 22},${RIM_Y - 42} ${CX - 28},${RIM_Y - 50}`}
-                  stroke={smokeColor} strokeWidth={3} fill="none" strokeLinecap="round"
-                />
-                <AnimatedPath
-                  animatedProps={smoke2Props}
-                  d={`M ${CX + 28},${RIM_Y - 2} C ${CX + 36},${RIM_Y - 10} ${CX + 22},${RIM_Y - 18} ${CX + 30},${RIM_Y - 28} C ${CX + 36},${RIM_Y - 36} ${CX + 22},${RIM_Y - 42} ${CX + 28},${RIM_Y - 50}`}
-                  stroke={smokeColor} strokeWidth={3} fill="none" strokeLinecap="round"
-                />
-                {/* Frustration marks — angular zigzag lines */}
-                <AnimatedPath
-                  animatedProps={smoke1Props}
-                  d={`M ${CX - 48},${RIM_Y + 14} L ${CX - 40},${RIM_Y + 8} L ${CX - 46},${RIM_Y + 2}`}
-                  stroke={smokeColor} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round"
-                />
-                <AnimatedPath
-                  animatedProps={smoke2Props}
-                  d={`M ${CX + 46},${RIM_Y + 14} L ${CX + 38},${RIM_Y + 8} L ${CX + 44},${RIM_Y + 2}`}
-                  stroke={smokeColor} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round"
-                />
-              </>
-            ) : (
-              /* Happy steam: gentle wisps */
-              <>
-                <AnimatedPath
-                  animatedProps={smoke1Props}
-                  d={`M ${CX - 22},${RIM_Y - 2} C ${CX - 29},${RIM_Y - 14} ${CX - 15},${RIM_Y - 24} ${CX - 22},${RIM_Y - 36}`}
-                  stroke={smokeColor} strokeWidth={2.3} fill="none" strokeLinecap="round"
-                />
-                <AnimatedPath
-                  animatedProps={smoke2Props}
-                  d={`M ${CX},${RIM_Y - 5} C ${CX - 7},${RIM_Y - 18} ${CX + 7},${RIM_Y - 28} ${CX},${RIM_Y - 40}`}
-                  stroke={smokeColor} strokeWidth={2.3} fill="none" strokeLinecap="round"
-                />
-                <AnimatedPath
-                  animatedProps={smoke1Props}
-                  d={`M ${CX + 22},${RIM_Y - 2} C ${CX + 29},${RIM_Y - 14} ${CX + 15},${RIM_Y - 24} ${CX + 22},${RIM_Y - 36}`}
-                  stroke={smokeColor} strokeWidth={2.3} fill="none" strokeLinecap="round"
-                />
-              </>
-            )}
-          </G>
-        )}
+        {/* ── Eyebrows (happy arch / sad inner-raised) ─────────────────── */}
+        {[EYE_L, EYE_R].map((ex, i) => {
+          const flip = i === 1 ? -1 : 1;
+          const d = isOver
+            ? `M ${ex - 9 * flip},${EYE_Y - 13} Q ${ex},${EYE_Y - 7} ${ex + 9 * flip},${EYE_Y - 12}`
+            : `M ${ex - 9},${EYE_Y - 11} Q ${ex},${EYE_Y - 17} ${ex + 9},${EYE_Y - 11}`;
+          return (
+            <G key={i}>
+              <Path d={d} stroke="#FFFFFF"  strokeWidth={5}   fill="none" strokeLinecap="round" opacity={0.75} />
+              <Path d={d} stroke={eyeColor} strokeWidth={2.2} fill="none" strokeLinecap="round" opacity={0.82} />
+            </G>
+          );
+        })}
 
-        {/* ── Eyebrows ─────────────────────────────────────────────────── */}
-        {/* White halo first */}
-        <Path
-          d={isOver
-            ? `M ${EYE_L - 9},${EYE_Y - 13} Q ${EYE_L},${EYE_Y - 7} ${EYE_L + 9},${EYE_Y - 12}`
-            : `M ${EYE_L - 9},${EYE_Y - 11} Q ${EYE_L},${EYE_Y - 17} ${EYE_L + 9},${EYE_Y - 11}`}
-          stroke="#FFFFFF" strokeWidth={5} fill="none" strokeLinecap="round" opacity={0.75}
-        />
-        <Path
-          d={isOver
-            ? `M ${EYE_R - 9},${EYE_Y - 12} Q ${EYE_R},${EYE_Y - 7} ${EYE_R + 9},${EYE_Y - 13}`
-            : `M ${EYE_R - 9},${EYE_Y - 11} Q ${EYE_R},${EYE_Y - 17} ${EYE_R + 9},${EYE_Y - 11}`}
-          stroke="#FFFFFF" strokeWidth={5} fill="none" strokeLinecap="round" opacity={0.75}
-        />
-        {/* Actual brows */}
-        <Path
-          d={isOver
-            ? `M ${EYE_L - 9},${EYE_Y - 13} Q ${EYE_L},${EYE_Y - 7} ${EYE_L + 9},${EYE_Y - 12}`
-            : `M ${EYE_L - 9},${EYE_Y - 11} Q ${EYE_L},${EYE_Y - 17} ${EYE_L + 9},${EYE_Y - 11}`}
-          stroke={eyeColor} strokeWidth={2.2} fill="none" strokeLinecap="round" opacity={0.8}
-        />
-        <Path
-          d={isOver
-            ? `M ${EYE_R - 9},${EYE_Y - 12} Q ${EYE_R},${EYE_Y - 7} ${EYE_R + 9},${EYE_Y - 13}`
-            : `M ${EYE_R - 9},${EYE_Y - 11} Q ${EYE_R},${EYE_Y - 17} ${EYE_R + 9},${EYE_Y - 11}`}
-          stroke={eyeColor} strokeWidth={2.2} fill="none" strokeLinecap="round" opacity={0.8}
-        />
-
-        {/* ── Eyes: white halo → pupil → sparkle ───────────────────────── */}
+        {/* ── Eyes: white halo → dark oval → sparkle dot ───────────────── */}
         <Circle cx={EYE_L} cy={EYE_Y} r={8.5} fill="#FFFFFF" opacity={0.93} />
         <AnimatedEllipse animatedProps={eyeLProps} cx={EYE_L} cy={EYE_Y} rx={5} fill={eyeColor} />
         <Circle cx={EYE_L + 3} cy={EYE_Y - 3} r={2} fill="#FFFFFF" opacity={0.95} />
@@ -466,21 +408,21 @@ export function AnimatedCoffeeCup({ current, goal }: Props) {
         <AnimatedEllipse animatedProps={eyeRProps} cx={EYE_R} cy={EYE_Y} rx={5} fill={eyeColor} />
         <Circle cx={EYE_R + 3} cy={EYE_Y - 3} r={2} fill="#FFFFFF" opacity={0.95} />
 
-        {/* ── Tears (cute teardrop under each eye when sad) ─────────────── */}
+        {/* ── Anime tear drops (sky blue, one under each eye) ──────────── */}
         {isOver && (
           <>
-            <Path d={tearL} fill="#6AAAD4" opacity={0.82} />
-            <Path d={tearR} fill="#6AAAD4" opacity={0.82} />
+            <Path d={tearPath(EYE_L + 1)} fill="#6AAAD4" opacity={0.85} />
+            <Path d={tearPath(EYE_R - 1)} fill="#6AAAD4" opacity={0.85} />
           </>
         )}
 
-        {/* ── Rosy cheeks ──────────────────────────────────────────────── */}
+        {/* ── Rosy cheeks (fade in as cup fills) ───────────────────────── */}
         <AnimatedEllipse animatedProps={cheekProps}
-          cx={EYE_L - 13} cy={EYE_Y + 10} rx={9} ry={5.5} fill="#E8836A" />
+          cx={EYE_L - 14} cy={EYE_Y + 10} rx={9} ry={5.5} fill="#E8836A" />
         <AnimatedEllipse animatedProps={cheekProps}
-          cx={EYE_R + 13} cy={EYE_Y + 10} rx={9} ry={5.5} fill="#E8836A" />
+          cx={EYE_R + 14} cy={EYE_Y + 10} rx={9} ry={5.5} fill="#E8836A" />
 
-        {/* ── Mouth: white halo then colored stroke ─────────────────────── */}
+        {/* ── Mouth: white halo + colored arc ──────────────────────────── */}
         <AnimatedPath animatedProps={mouthHaloProps}
           stroke="#FFFFFF" strokeWidth={6} fill="none" strokeLinecap="round" opacity={0.85} />
         <AnimatedPath animatedProps={mouthLineProps}
