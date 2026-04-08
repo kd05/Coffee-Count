@@ -107,7 +107,7 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingTop: topPadding + spacing.lg, paddingBottom: bottomPadding + 160 },
+          { paddingTop: topPadding + spacing.lg, paddingBottom: bottomPadding + 220 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -251,12 +251,13 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
-      {/* Floating add button with hint */}
+      {/* Floating add button with hint — box-none so the transparent area doesn't block scroll touches */}
       <View
         style={[
           styles.buttonArea,
           { paddingBottom: bottomPadding + 90 },
         ]}
+        pointerEvents="box-none"
       >
         {showUndo && lastAddedEntry ? (
           <Animated.View
